@@ -42,6 +42,12 @@ Bottom level categories:
 
 ## Unreleased
 
+### Added/New Features
+
+#### General
+
+- Add `wgpu::occlusion_readback::QueryFrameTable`, an asynchronous occlusion-query readback and deferred-culling facility. It maintains a `query / submission frame / available frame / result` timing table, checks result availability on every non-blocking read, keeps reused query slots isolated by generation, handles wrapping `u32` frame numbers, and reports device loss across all access paths. It supports using the previous frame's ready result for the current frame's culling decision and attaches timing markers to every result. A benchmark gate schedules 10 000 queries per frame within the 0.5 ms budget.
+
 ## v31.0.1 (2026-12-04)
 
 ### Bug Fixes

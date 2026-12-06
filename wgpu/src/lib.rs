@@ -67,6 +67,8 @@ extern crate std;
 #[cfg(wgpu_core)]
 pub extern crate wgpu_core as wgc;
 #[cfg(wgpu_core)]
+pub use wgpu_core::occlusion_readback;
+#[cfg(wgpu_core)]
 pub extern crate wgpu_hal as hal;
 pub extern crate wgpu_types as wgt;
 

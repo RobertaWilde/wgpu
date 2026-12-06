@@ -217,3 +217,7 @@ proptest.workspace = true
 
 [build-dependencies]
 cfg_aliases.workspace = true
+
+[[bench]]
+name = "occlusion_readback"
+harness = false
