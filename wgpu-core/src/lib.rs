@@ -83,6 +83,7 @@ pub mod pipeline;
 mod pipeline_cache;
 mod pool;
 pub mod present;
+pub mod queue_ownership;
 pub mod ray_tracing;
 pub mod ray_tracing_pipeline;
 pub mod resource;

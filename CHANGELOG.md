@@ -42,6 +42,12 @@ Bottom level categories:
 
 ## Unreleased
 
+### Added/New Features
+
+#### General
+
+- Add `wgpu::queue_ownership::QueueOwnershipTable`, which records each resource's owning queue and queue family, last using queue, and synchronization point, validates submissions for cross-queue sharing, read-only sharing, rebuilt resources, and cross-family use before HAL submission, and reports detailed queue ownership violations.
+
 ## v31.0.1 (2026-12-04)
 
 ### Bug Fixes
