@@ -217,3 +217,7 @@ proptest.workspace = true
 
 [build-dependencies]
 cfg_aliases.workspace = true
+
+[[bench]]
+name = "msaa_resolve"
+harness = false

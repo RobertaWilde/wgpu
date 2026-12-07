@@ -42,6 +42,12 @@ Bottom level categories:
 
 ## Unreleased
 
+### Added/New Features
+
+#### General
+
+- Add `wgpu::msaa_resolve::MsaaResolveTable`, a `target / sample count / resolved / allowed usages` table that tracks multisample resolve timing and ordering. It validates at every binding that the resolve point runs after all subpasses, that targets are not resolved twice, that resolved targets are not written again in the same pass generation, that multisampled targets are not bound as ordinary sampled textures, and that resolve destinations are only read after resolution; the 1000-target resolve adjudication stays within 1 ms.
+
 ### Changes
 
 #### General
