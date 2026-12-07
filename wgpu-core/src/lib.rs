@@ -97,6 +97,7 @@ mod weak_vec;
 // made private again.
 mod scratch;
 pub mod validation;
+pub mod workgroup_plan;
 
 pub use validation::{map_storage_format_from_naga, map_storage_format_to_naga};
 

@@ -42,6 +42,12 @@ Bottom level categories:
 
 ## Unreleased
 
+### Added/New Features
+
+#### General
+
+- Add `wgpu::workgroup_plan` (also `wgpu_core::workgroup_plan`), a pre-dispatch planner that builds the `task / workgroup size / group count / boundary handling` table for compute dispatches. It selects a legal workgroup shape from the WebGPU compute limits and hardware preferences (subgroup width and compute-unit count), computes `ceil(workload / group_size)` group counts per axis, classifies and records the four boundary cases (zero-task/zero-work, work smaller than one group, partial trailing groups, and over-limit requested group sizes with clamp-or-reject policy), and estimates structural occupancy (boundary efficiency, wave packing, compute-unit coverage). Planning 10,000 dispatches stays within the 20 ms gate enforced by `wgpu-core/benches/workgroup_plan.rs`.
+
 ### Changes
 
 #### General
