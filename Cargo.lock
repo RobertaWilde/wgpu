@@ -4859,6 +4859,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wgpu-example-05-particle-statistics"
+version = "0.0.0"
+dependencies = [
+ "bytemuck",
+ "env_logger",
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
 name = "wgpu-example-custom-backend"
 version = "0.0.0"
 dependencies = [

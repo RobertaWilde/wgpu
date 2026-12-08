@@ -20,6 +20,7 @@ be cloned out of the repository to serve as a starting point for your own projec
 | [3. hdr surface](standalone/03_hdr_surface/)     | Prints a surface's (format, color space) capabilities and renders an HDR luminance test pattern.              | All         |
 | ---                                              | Special Examples                                                                                              | ---         |
 | [custom backend](standalone/custom_backend/)     | Shows how to implement and use custom wgpu context                                                            | All         |
+| [5. particle statistics](standalone/05_particle_statistics/) | Deterministic integer-reduction particle histogram with repeatability and overflow checks.          | Native-Only |
 
 You can also use [`cargo-generate`](https://github.com/cargo-generate/cargo-generate) to easily use these as a basis for your own projects.
 
