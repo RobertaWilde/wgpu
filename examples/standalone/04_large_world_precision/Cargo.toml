@@ -1,0 +1,13 @@
+[package]
+name = "wgpu-example-04-large-world-precision"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "large_world_precision"
+path = "src/lib.rs"
+
+[[bin]]
+name = "large_world_precision"
+path = "src/main.rs"
