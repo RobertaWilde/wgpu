@@ -1,0 +1,21 @@
+    Finished `release` profile [optimized + debuginfo] target(s) in 0.26s
+     Running `target/release/wgpu-example-04-resource-description-loader`
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+Resource description loader verification
+adapter: "llvmpipe (LLVM 21.1.8, 256 bits)" (Vulkan)
+pixels: first=0x0005c5145ea9da45 second=0x0005c5145ea9da45 identical=true
+independent load identical: true
+changed description differs: true
+description fidelity: clear_corners=true fill_pixels=648 changed_fill_pixels=648
+repeat loads: count=512 cache_entries=1 cache_hits=512 tracked_vertex_bytes=84
+RSS KiB: before=116024 after=116028 growth=4
+timing median ns: baseline_full_load=3913847 deterministic_loader_cold=62432 warm_cache=180
+time ratio deterministic/baseline=0.0160 (limit 1.1000)
+gates: correctness=true memory=true performance=true
+VERIFICATION_PASS
+RESOURCE_LOADER_VERIFICATION_OK

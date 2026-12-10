@@ -1,0 +1,38 @@
+   Compiling wgpu-example-04-resource-description-loader v0.0.0 (/home/dev/feedback/uid80371/examples/standalone/04_resource_description_loader)
+    Finished `release` profile [optimized + debuginfo] target(s) in 22.68s
+     Running unittests src/lib.rs (target/release/deps/resource_description_loader-ae3a8357ab07a363)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/release/deps/wgpu_example_04_resource_description_loader-dd1bcf13c3ba16e1)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resource_loader.rs (target/release/deps/resource_loader-297a085bd4817e54)
+
+running 6 tests
+test cache_returns_same_prepared_value_for_equal_description ... ok
+test every_semantic_field_changes_canonical_key ... ok
+test invalid_descriptions_are_rejected_without_panicking ... ok
+test same_input_has_canonical_result_and_hash ... ok
+test vertex_layout_matches_repr_c_size ... ok
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+test gpu_two_loads_pixels_memory_and_time_gates_pass ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+
+   Doc-tests resource_description_loader
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

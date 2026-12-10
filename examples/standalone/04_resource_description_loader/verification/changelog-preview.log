@@ -1,0 +1,9 @@
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running `target/debug/wgpu-xtask changelog preview resource-description-loader`
+## Unreleased
+
+### Examples
+
+#### General
+
+- Added a headless resource description loader example that verifies repeated loads render identical pixels, validates canonical descriptor data, reuses cached GPU resources, and enforces a paired 1.1x load-time budget. By *PR author* in *PR link*.

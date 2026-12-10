@@ -1,0 +1,20 @@
+   Compiling wgpu-example-04-resource-description-loader v0.0.0 (/home/dev/feedback/uid80371/examples/standalone/04_resource_description_loader)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.53s
+     Running tests/resource_loader.rs (target/debug/deps/resource_loader-8136e0e3afebcfb1)
+
+running 6 tests
+test every_semantic_field_changes_canonical_key ... ok
+test same_input_has_canonical_result_and_hash ... ok
+test invalid_descriptions_are_rejected_without_panicking ... ok
+test cache_returns_same_prepared_value_for_equal_description ... ok
+test vertex_layout_matches_repr_c_size ... ok
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+test gpu_two_loads_pixels_memory_and_time_gates_pass ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+

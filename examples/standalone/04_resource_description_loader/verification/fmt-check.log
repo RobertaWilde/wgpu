@@ -1,0 +1,1 @@
+cargo fmt -p wgpu-example-04-resource-description-loader -- --check: clean
