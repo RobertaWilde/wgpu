@@ -1,6 +1,7 @@
 mod adapter;
 mod binding_arrays;
 mod buffer;
+mod buffer_map_state_validator;
 mod buffer_mapping;
 mod buffer_slice;
 mod command_buffer_actions;

@@ -4,6 +4,7 @@
 //! they are unique to the `wgpu` library.
 
 mod belt;
+mod buffer_map_state;
 mod device;
 mod encoder;
 mod init;
@@ -15,6 +16,13 @@ mod texture_blitter;
 use alloc::{format, string::String};
 
 pub use belt::StagingBelt;
+pub use buffer_map_state::{
+    BufferMapAccess, BufferMapLimits, BufferMapMetricsSnapshot, BufferMapPhase,
+    BufferMapReleaseReport, BufferMapState, BufferMapStateError, BufferMapStateSnapshot,
+    BufferMapStateTable, BufferMapStateValidator, BufferMapTicket, BufferMapValidationMetrics,
+    BufferMapViewLease, BufferMapViewToken, DEFAULT_BUFFER_MAP_TABLE_CAPACITY,
+    DEFAULT_MAX_VIEW_RECORDS,
+};
 pub use device::{BufferInitDescriptor, DeviceExt};
 pub use encoder::RenderEncoder;
 pub use init::*;

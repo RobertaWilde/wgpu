@@ -1,0 +1,27 @@
+   Compiling wgpu v31.0.0 (/home/dev/feedback/uid76675/wgpu)
+   Compiling wgpu-test v31.0.0 (/home/dev/feedback/uid76675/tests)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.46s
+     Running tests/wgpu-validation/main.rs (target/debug/deps/wgpu_validation-02164037de084fba)
+
+running 18 tests
+test api::buffer_map_state_validator::public_table_rejects_oob_forged_keys_and_excess_entries ... ok
+test api::buffer_map_state_validator::public_validator_tracks_unmapped_mapping_mapped_and_duplicate ... ok
+test api::buffer_map_state_validator::stale_mapping_generation_cannot_publish_previous_readback ... ok
+test api::buffer_mapping::destroy_device_while_visible - should panic ... ok
+test api::buffer_mapping::not_mapped ... ok
+test api::buffer_mapping::full_immutable_binding ... ok
+test api::buffer_mapping::partially_mapped ... ok
+test api::buffer_mapping::map_async_on_invalid_buffer_calls_callback ... ok
+test api::buffer_mapping::full_mut_binding ... ok
+test api::buffer_mapping::split_mut_binding ... ok
+test api::buffer_mapping::overlapping_ref_binding ... ok
+test api::buffer_mapping::destroy_while_visible - should panic ... ok
+test api::buffer_mapping::unmap_while_visible - should panic ... ok
+test api::buffer_mapping::split_immutable_binding ... ok
+test api::buffer_mapping::overlapping_mut_binding ... ok
+test api::buffer_mapping::map_async_pending_when_device_destroyed ... ok
+test api::buffer_map_state_validator::one_hundred_threads_use_same_table_without_duplicate_registration ... ok
+test api::buffer_mapping::concurrent_mapping_and_unmapping ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 129 filtered out; finished in 0.39s
+

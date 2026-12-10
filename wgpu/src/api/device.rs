@@ -312,6 +312,7 @@ impl Device {
     #[must_use]
     pub fn create_buffer(&self, desc: &BufferDescriptor<'_>) -> Buffer {
         let map_context = MapContext::new(
+            desc.size,
             desc.mapped_at_creation.then_some(MappingInfo {
                 range: 0..desc.size,
                 kind: MapMode::Write,
@@ -650,6 +651,7 @@ impl Device {
         desc: &BufferDescriptor<'_>,
     ) -> Buffer {
         let map_context = MapContext::new(
+            desc.size,
             desc.mapped_at_creation.then_some(MappingInfo {
                 range: 0..desc.size,
                 kind: MapMode::Write,

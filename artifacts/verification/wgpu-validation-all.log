@@ -1,0 +1,189 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.65s
+     Running tests/wgpu-validation/main.rs (target/debug/deps/wgpu_validation-02164037de084fba)
+
+running 147 tests
+test api::buffer_map_state_validator::public_validator_tracks_unmapped_mapping_mapped_and_duplicate ... ok
+test api::buffer_map_state_validator::public_table_rejects_oob_forged_keys_and_excess_entries ... ok
+test api::buffer_map_state_validator::stale_mapping_generation_cannot_publish_previous_readback ... ok
+test api::adapter::request_device_returns_device_with_core_features_and_limits ... ok
+test api::buffer_mapping::full_immutable_binding ... ok
+test api::buffer_mapping::destroy_while_visible - should panic ... ok
+test api::buffer_mapping::destroy_device_while_visible - should panic ... ok
+test api::buffer_mapping::full_mut_binding ... ok
+test api::buffer_mapping::not_mapped ... ok
+test api::buffer_mapping::overlapping_ref_binding ... ok
+test api::buffer_mapping::map_async_on_invalid_buffer_calls_callback ... ok
+test api::binding_arrays::dynamic_offset ... ok
+test api::buffer_mapping::overlapping_mut_binding ... ok
+test api::buffer::index_buffer_usage_requires_unrestricted_index_buffer ... ok
+test api::binding_arrays::uniform_buffer ... ok
+test api::buffer_mapping::split_immutable_binding ... ok
+test api::buffer_mapping::partially_mapped ... ok
+test api::buffer_mapping::unmap_while_visible - should panic ... ok
+test api::command_buffer_actions::encoder_map_buffer_on_submit_defers_until_submit ... ok
+test api::buffer_slice::getters ... ok
+test api::buffer_slice::into_buffer_binding ... ok
+test api::buffer_slice::reslice_out_of_bounds - should panic ... ok
+test api::buffer_slice::reslice_success ... ok
+test api::command_buffer_actions::encoder_map_buffer_on_submit_out_of_bounds_panics_on_submit - should panic ... ok
+test api::buffer::destroyed_buffer - should panic ... ok
+test api::command_buffer_actions::encoder_deferred_map_runs_before_on_submitted_work_done ... ok
+test api::command_buffer_actions::encoder_both_callbacks_fire_after_submit ... ok
+test api::buffer_mapping::split_mut_binding ... ok
+test api::command_buffer_actions::encoder_multiple_on_submitted_callbacks_fire ... ok
+test api::command_buffer_actions::encoder_map_buffer_on_submit_panics_if_already_mapped_on_submit - should panic ... ok
+test api::command_buffer_actions::encoder_multiple_map_buffer_on_submit_callbacks_fire ... ok
+test api::command_buffer_actions::encoder_on_submitted_work_done_defers_until_submit ... ok
+test api::command_buffer_actions::encoder_map_buffer_on_submit_panics_if_usage_invalid_on_submit - should panic ... ok
+test api::buffer_mapping::map_async_pending_when_device_destroyed ... ok
+test api::device::recursive_uncaptured_error ... ok
+test api::experimental::request_multiple_experimental_features_when_not_enabled ... ok
+test api::encoding::mix_apis_wgpu_then_hal - should panic ... ok
+test api::encoding::encoding_error_contains_label_of_encoder - should panic ... ok
+test api::error_scopes::drop_during_unwind ... ok
+test api::encoding::mix_apis_hal_then_wgpu - should panic ... ok
+test api::experimental::request_no_experimental_features ... ok
+test api::experimental::request_experimental_features ... ok
+test api::external_texture::create_external_texture ... ok
+test api::encoding::as_hal ... ok
+test api::error_scopes::pop_out_of_order - should panic ... ok
+test api::experimental::request_experimental_features_when_not_enabled ... ok
+test api::error_scopes::drop_automatically_pops ... ok
+test api::cooperative_matrix::shader_configuration_must_be_reported ... ok
+test api::error_scopes::multi_threaded_scopes ... ok
+test api::error_scopes::basic ... ok
+test api::external_texture::external_texture_binding ... ok
+test api::external_texture::external_texture_binding_texture_view ... ok
+test api::buffer_map_state_validator::one_hundred_threads_use_same_table_without_duplicate_registration ... ok
+test api::immediates::render_multi_immediates_with_smaller_layout_immediate_size_fails ... ok
+test api::external_texture::destroyed_external_texture_plane ... ok
+test api::immediates::render_multi_immediates_auto_layout_with_all_immediates_set_succeeds ... ok
+test api::instance::request_adapter_error::no_compiled_support ... ok
+test api::instance::request_adapter_error::no_backends_requested ... ok
+test api::instance::request_adapter_error::noop_not_enabled ... ok
+test api::immediates::dispatch_with_incremental_immediates_succeeds ... ok
+test api::immediates::auto_layout_infers_immediate_size ... ok
+test api::immediates::struct_padding_slots_not_required ... ok
+test api::immediates::pipeline_without_immediates_needs_none ... ok
+test api::immediates::dispatch_with_all_immediates_set_succeeds ... ok
+test api::immediates::dispatch_without_setting_immediates_fails ... ok
+test api::immediates::dispatch_with_partial_immediates_fails ... ok
+test api::mesh_shader::mesh_draw_multiview_highest_view_at_limit ... ok
+test api::overrides::unknown_override ... ok
+test api::pipeline_layout::reject_bind_group_layouts_over_max_bind_groups ... ok
+test api::mesh_shader::mesh_draw_multiview_requires_mesh_shader_multiview_feature ... ok
+test api::ray_tracing_invocation_reorder::hit_objects_require_invocation_reorder_feature ... ok
+test api::mesh_shader::mesh_visibility_requires_mesh_shader_feature ... ok
+test api::mesh_shader::mesh_draw_selective_multiview_highest_view_at_limit ... ok
+test api::overrides::missing_override_value_in_render_pipeline ... ok
+test api::mesh_shader::task_visibility_requires_mesh_shader_feature ... ok
+[2026-12-10T01:39:10.278Z ERROR wgpu_core::device::resource] Shader translation error for stage ShaderStages { features_webgpu: ShaderStagesWebGPU(COMPUTE), features_wgpu: ShaderStagesWGPU(0x0) }: Inlining all calls would give more than 134217728 statements and expressions
+[2026-12-10T01:39:10.278Z ERROR wgpu_core::device::resource] Please report it to https://github.com/gfx-rs/wgpu
+test api::mesh_shader::mesh_draw_multiview_highest_view_below_limit ... ok
+test api::overrides::workgroup_size_from_override ... ok
+test api::ray_tracing_pipeline::ray_generation_visibility_requires_ray_tracing_pipelines_feature ... ok
+test api::ray_tracing_invocation_reorder::hit_objects_with_invocation_reorder_feature ... ok
+test api::ray_tracing_pipeline::any_hit_visibility_requires_ray_tracing_pipelines_feature ... ok
+test api::ray_tracing_pipeline::miss_visibility_requires_ray_tracing_pipelines_feature ... ok
+test api::ray_tracing_pipeline::closest_hit_visibility_requires_ray_tracing_pipelines_feature ... ok
+test api::inlined_size::inlined_size_limit ... ok
+test api::render_bundle::dropping_invalid_encoder_does_not_report_error ... ok
+test api::render_bundle::draw_errors_reported_at_finish ... ok
+test api::render_bundle::bundle_resource_lifetimes ... ok
+test api::render_pipeline::accept_f16_fragment_output_to_f32_target ... ok
+test api::render_pipeline::reject_vertex_buffers_over_max_vertex_buffers ... ok
+test api::render_pipeline::reject_fragment_shader_output_over_max_color_attachments ... ok
+test api::render_bundle::invalid_bundle_rejected_by_pass ... ok
+test api::render_bundle::finish_ends_encoder ... ok
+test api::render_bundle::debug_group_balance ... ok
+test api::texture::copy_buffer_to_texture_forbidden_format ... ok
+test api::texture::copy_buffer_to_texture_forbidden_format_aspect ... ok
+test api::texture::non_planar_texture_view_plane ... ok
+[2026-12-10T01:39:10.294Z ERROR wgpu_core::error] Handling wgpu errors as fatal by default
+test api::texture::copy_texture_to_buffer_forbidden_format ... ok
+test api::texture::planar_copy_texture_buffer ... ok
+test api::texture::destroyed_texture - should panic ... ok
+test api::texture::copy_bytes_per_row_alignment ... ok
+test api::texture::planar_copy_texture_to_texture_compatible ... ok
+test api::texture::no_overflow_in_texture_selector ... ok
+test api::texture::copy_texture_to_buffer_forbidden_format_aspect ... ok
+test api::texture::planar_texture_bad_size ... ok
+test api::texture::planar_copy_texture_to_texture_incompatible ... ok
+test api::texture::planar_texture_bad_view_format ... ok
+test api::texture::planar_copy_texture_to_texture_invalid_aspect ... ok
+test api::texture::planar_copy_texture_to_texture_all_planes_bounds_and_alignment ... ok
+test api::texture::planar_copy_texture_to_texture_plane_bounds ... ok
+test api::late_binding_size::large_enough_binding_is_accepted ... ok
+test api::late_binding_size::undersized_binding_is_rejected ... ok
+test api::texture::planar_texture_missing_plane_features ... ok
+test api::texture::planar_texture_render_attachment ... ok
+test api::texture::transient_invalid_storeop ... ok
+test api::texture::planar_texture_view_plane_out_of_bounds ... ok
+test api::texture::planar_texture_storage_unsupported ... ok
+test api::texture::planar_texture_view_plane ... ok
+test api::texture::planar_texture_render_attachment_unsupported ... ok
+test api::texture::transient_invalid_usage ... ok
+test limit_buckets::device_creation_exceeding_bucket_fails ... ok
+test limit_buckets::enumerate_adapters_bucketing_disabled ... ok
+test limit_buckets::enabled ... ok
+test limit_buckets::enumerate_adapters_bucketing_enabled ... ok
+test limit_buckets::exempt_features ... ok
+test limit_buckets::fallback_adapter ... ok
+test limit_buckets::limits_below_minimums_returns_no_adapter ... ok
+test limit_buckets::no_core_features_and_limits ... ok
+test limit_buckets::subgroup_max_above_bucket ... ok
+test limit_buckets::subgroup_min_below_bucket ... ok
+test limit_buckets::subgroup_sizes_fixed_when_unsupported ... ok
+test noop::device_is_available_when_requested ... ok
+test noop::device_is_not_available_by_default ... ok
+test api::trace_rays_indirect::offset_must_be_multiple_of_4 ... ok
+test api::trace_rays_indirect::arguments_must_be_in_buffer ... ok
+test api::trace_rays_indirect::buffer_must_not_be_destroyed ... ok
+test api::trace_rays_indirect::buffer_must_not_be_bound_writable ... ok
+test util::staging_belt_works_with_exclusive_buffer_usages_with_mappable_primary_buffers ... ok
+test api::trace_rays_indirect::requires_feature ... ok
+test api::trace_rays_indirect::valid_call ... ok
+test noop::device_and_buffers ... ok
+test noop::draw_indirect_with_indirect_validation ... ok
+test util::staging_belt_works_with_non_exclusive_buffer_usages ... ok
+test util::staging_belt_finish_and_recall_on_submit ... ok
+test util::staging_belt_manual_recall ... ok
+test util::staging_belt_panics_with_invalid_buffer_usages ... ok
+test api::buffer_mapping::concurrent_mapping_and_unmapping ... ok
+test api::trace_rays_indirect::requires_indirect_usage ... ok
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:10.869Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:10.869Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.057Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.057Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.087Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.087Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.109Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/renderD128: Permission denied
+
+[2026-12-10T01:39:11.109Z ERROR wgpu_hal::gles::egl] EGL 'eglInitialize' code 0x3001: DRI2: failed to load driver
+libEGL warning: failed to open /dev/dri/card0: Permission denied
+
+test api::instance::multi_instance::multi_instance ... ok
+
+test result: ok. 147 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+

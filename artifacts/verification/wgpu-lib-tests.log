@@ -1,0 +1,45 @@
+   Compiling naga v31.0.0 (/home/dev/feedback/uid76675/naga)
+   Compiling smallvec v1.16.6
+   Compiling spirv v0.4.0+sdk-1.4.341.0
+   Compiling wgpu-hal v31.0.0 (/home/dev/feedback/uid76675/wgpu-hal)
+   Compiling ordered-float v5.4.0
+   Compiling wgpu-types v31.0.0 (/home/dev/feedback/uid76675/wgpu-types)
+   Compiling wayland-sys v0.31.11
+   Compiling wgpu-core v31.0.0 (/home/dev/feedback/uid76675/wgpu-core)
+   Compiling wgpu v31.0.0 (/home/dev/feedback/uid76675/wgpu)
+   Compiling gpu-allocator v0.28.0
+   Compiling parking_lot_core v0.9.12
+   Compiling parking_lot v0.12.5
+   Compiling wgpu-sync v31.0.0 (/home/dev/feedback/uid76675/wgpu-sync)
+   Compiling wgpu-naga-bridge v31.0.0 (/home/dev/feedback/uid76675/wgpu-naga-bridge)
+   Compiling wgpu-core-deps-linux-android-bsd v31.0.0 (/home/dev/feedback/uid76675/wgpu-core/platform-deps/linux-android-bsd)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.90s
+     Running unittests src/lib.rs (target/debug/deps/wgpu-1a83fd99a47e96ec)
+
+running 23 tests
+test api::buffer::tests::check_buffer_bounds_panics_for_end_over_size - should panic ... ok
+test api::buffer::tests::check_buffer_bounds_works_for_end_in_range ... ok
+test api::buffer::tests::check_buffer_bounds_panics_for_end_wraparound - should panic ... ok
+test api::buffer::tests::range_to_offset_size_works ... ok
+test macros::tests::make_spirv_be_pass ... ok
+test macros::tests::make_spirv_le_pass ... ok
+test macros::tests::test_vertex_attr_array ... ok
+test util::buffer_map_state::tests::modes_containment_and_aliasing_rules_match_rust_borrows ... ok
+test util::buffer_map_state::tests::out_of_bounds_and_overflow_ranges_are_rejected_without_access ... ok
+test util::buffer_map_state::tests::early_release_invalidates_stale_tokens_and_remapping_works ... ok
+test util::buffer_map_state::tests::view_table_has_hard_limit ... ok
+test util::spirv::tests::make_spirv_empty - should panic ... ok
+test util::spirv::tests::nonconst_be_fail - should panic ... ok
+test util::buffer_map_state::tests::four_states_and_duplicate_mapping_are_classified_correctly ... ok
+test util::spirv::tests::success_be ... ok
+test util::spirv::tests::success_le ... ok
+test util::buffer_map_state::tests::state_table_has_hard_capacity_and_rejects_forged_keys ... ok
+test util::spirv::tests::const_be_fail - should panic ... ok
+test util::spirv::tests::const_le_fail - should panic ... ok
+test util::spirv::tests::nonconst_le_fail - should panic ... ok
+test util::buffer_map_state::tests::concurrent_same_table_key_returns_one_validator ... ok
+test util::buffer_map_state::tests::concurrent_map_burst_has_exactly_one_winner_per_round ... ok
+test util::buffer_map_state::tests::concurrent_read_views_and_table_registration_have_no_race ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.42s
+

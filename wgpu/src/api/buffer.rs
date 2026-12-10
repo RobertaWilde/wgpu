@@ -2,7 +2,6 @@ use alloc::{
     boxed::Box,
     string::String,
     sync::{Arc, Weak},
-    vec::Vec,
 };
 use core::{
     error, fmt,
@@ -12,7 +11,9 @@ use core::{
 };
 use hashbrown::HashSet;
 
-use crate::util::Mutex;
+use crate::util::{
+    BufferMapAccess, BufferMapLimits, BufferMapStateValidator, BufferMapViewToken, Mutex,
+};
 use crate::*;
 
 /// Handle to a GPU-accessible buffer.
@@ -228,7 +229,7 @@ use crate::*;
 #[derive(Debug, Clone)]
 pub struct Buffer {
     pub(crate) inner: dispatch::DispatchBuffer,
-    pub(crate) map_context: Arc<Mutex<MapContext>>,
+    pub(crate) map_context: Arc<MapContext>,
     // Todo: missing map_state https://www.w3.org/TR/webgpu/#dom-gpubuffer-mapstate
 }
 #[cfg(send_sync)]
@@ -333,7 +334,7 @@ impl Buffer {
     ///
     /// Panics if there is any [`BufferView`] or [`BufferViewMut`] alive.
     pub fn unmap(&self) {
-        self.map_context.lock().reset();
+        self.map_context.reset();
         self.inner.unmap();
     }
 
@@ -341,7 +342,7 @@ impl Buffer {
     ///
     /// Panics if there is any [`BufferView`] or [`BufferViewMut`] alive.
     pub fn destroy(&self) {
-        self.map_context.lock().reset();
+        self.map_context.reset();
         self.inner.destroy();
     }
 
@@ -502,9 +503,10 @@ impl Buffer {
         use wgc::resource::ParentDevice;
 
         core_buffer.same_device(&device.as_core().unwrap()).unwrap();
+        let core_size = core_buffer.size();
         Self {
             inner: crate::backend::wgpu_core::CoreBuffer::from_core(core_buffer).into(),
-            map_context: MapContext::new(mapped, &device.buffers),
+            map_context: MapContext::new(core_size, mapped, &device.buffers),
         }
     }
 
@@ -636,24 +638,29 @@ impl<'a> BufferSlice<'a> {
         mode: MapMode,
         callback: impl FnOnce(Result<(), BufferAsyncError>) + WasmNotSend + 'static,
     ) {
-        let mut mc = self.buffer.map_context.lock();
-        if mc.mapped.is_some() {
-            // Buffer is already mapped; fail
-            drop(mc);
-            callback(Err(BufferAsyncError));
-            return;
-        }
+        let range = self.offset..self.offset + self.size;
+        let state = Arc::clone(&self.buffer.map_context.state);
+        let ticket = match state.begin_map(BufferMapAccess::from(mode), range.clone()) {
+            Ok(ticket) => ticket,
+            Err(_) => {
+                callback(Err(BufferAsyncError));
+                return;
+            }
+        };
 
-        let end = self.offset + self.size;
-        mc.mapped = Some(MappingInfo {
-            range: self.offset..end,
-            kind: mode,
+        let wrapped_callback = Box::new(move |result: Result<(), BufferAsyncError>| {
+            match result {
+                Ok(()) => {
+                    let _ = state.complete_map(ticket);
+                }
+                Err(_) => {
+                    let _ = state.abort_map(ticket);
+                }
+            }
+            callback(result);
         });
-        drop(mc); // release the lock of map_context as callback can call lock it again
 
-        self.buffer
-            .inner
-            .map_async(mode, self.offset..end, Box::new(callback));
+        self.buffer.inner.map_async(mode, range, wrapped_callback);
     }
 
     /// Gain read-only access to the bytes of a [mapped] [`Buffer`].
@@ -676,14 +683,20 @@ impl<'a> BufferSlice<'a> {
     /// [mapped]: Buffer#mapping-buffers
     #[track_caller]
     pub fn get_mapped_range(&self) -> Result<BufferView, MapRangeError> {
-        let subrange = Subrange::new(self.offset, self.size, RangeMappingKind::Immutable);
-        let range = self.buffer.inner.get_mapped_range(subrange.index.clone())?;
-        self.buffer.map_context.lock().validate_and_add(subrange)?;
+        let range = self
+            .buffer
+            .inner
+            .get_mapped_range(self.offset..self.offset + self.size)?;
+        let map_view = self
+            .buffer
+            .map_context
+            .state
+            .register_view(BufferMapAccess::Read, self.offset, self.size)
+            .map_err(|error| MapRangeError(alloc::format!("{error}")))?;
         Ok(BufferView {
             buffer: self.buffer.clone(),
-            size: self.size,
-            offset: self.offset,
             inner: range,
+            map_view,
         })
     }
 
@@ -707,14 +720,21 @@ impl<'a> BufferSlice<'a> {
     /// [mapped]: Buffer#mapping-buffers
     #[track_caller]
     pub fn get_mapped_range_mut(&self) -> Result<BufferViewMut, MapRangeError> {
-        let subrange = Subrange::new(self.offset, self.size, RangeMappingKind::Mutable);
-        let range = self.buffer.inner.get_mapped_range(subrange.index.clone())?;
-        self.buffer.map_context.lock().validate_and_add(subrange)?;
+        let range = self
+            .buffer
+            .inner
+            .get_mapped_range(self.offset..self.offset + self.size)?;
+        let map_view = self
+            .buffer
+            .map_context
+            .state
+            .register_view(BufferMapAccess::Write, self.offset, self.size)
+            .map_err(|error| MapRangeError(alloc::format!("{error}")))?;
         Ok(BufferViewMut {
             buffer: self.buffer.clone(),
             size: self.size,
-            offset: self.offset,
             inner: range,
+            map_view,
         })
     }
 
@@ -764,57 +784,6 @@ impl<'a> TryFrom<BufferSlice<'a>> for crate::BindingResource<'a> {
     }
 }
 
-fn range_overlaps(a: &Range<BufferAddress>, b: &Range<BufferAddress>) -> bool {
-    a.start < b.end && b.start < a.end
-}
-
-fn range_contains(a: &Range<BufferAddress>, b: &Range<BufferAddress>) -> bool {
-    a.start <= b.start && a.end >= b.end
-}
-
-#[derive(Debug, Copy, Clone)]
-enum RangeMappingKind {
-    Mutable,
-    Immutable,
-}
-
-impl RangeMappingKind {
-    /// Returns true if a range of this kind can touch the same bytes as a range of the other kind.
-    ///
-    /// This is Rust's Mutable XOR Shared rule.
-    fn allowed_concurrently_with(self, other: Self) -> bool {
-        matches!(
-            (self, other),
-            (RangeMappingKind::Immutable, RangeMappingKind::Immutable)
-        )
-    }
-}
-
-#[derive(Debug, Clone)]
-struct Subrange {
-    index: Range<BufferAddress>,
-    kind: RangeMappingKind,
-}
-
-impl Subrange {
-    fn new(offset: BufferAddress, size: BufferAddress, kind: RangeMappingKind) -> Self {
-        Self {
-            index: offset..(offset + size),
-            kind,
-        }
-    }
-}
-
-impl fmt::Display for Subrange {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}..{} ({:?})",
-            self.index.start, self.index.end, self.kind
-        )
-    }
-}
-
 /// Represents information about current mapping.
 #[derive(Debug)]
 pub struct MappingInfo {
@@ -831,16 +800,7 @@ pub struct MappingInfo {
 /// This ensures that views fall within the mapped range and don't overlap.
 #[derive(Debug)]
 pub(crate) struct MapContext {
-    /// This becomes Some(...) when the buffer is mapped at creation time, and
-    /// when you call `map_async` on some [`BufferSlice`] (so technically, it
-    /// indicates the data that is *or has been requested to be* mapped.)
-    mapped: Option<MappingInfo>,
-
-    /// The ranges covered by all outstanding [`BufferView`]s and
-    /// [`BufferViewMut`]s. These are non-overlapping, and are all contained
-    /// within `mapped_range`.
-    sub_ranges: Vec<Subrange>,
-
+    state: Arc<BufferMapStateValidator>,
     /// The set of buffers that are currently alive on the device.
     /// This is used to ensure that all buffers are unmapped before the device is destroyed.
     ///
@@ -849,7 +809,7 @@ pub(crate) struct MapContext {
 }
 
 #[derive(Debug, Clone)]
-pub(crate) struct WeakMapContext(Weak<Mutex<MapContext>>);
+pub(crate) struct WeakMapContext(Weak<MapContext>);
 
 impl Eq for WeakMapContext {}
 impl PartialEq for WeakMapContext {
@@ -871,16 +831,7 @@ impl WeakMapContext {
 
     pub(crate) fn unmap(&self) {
         if let Some(map_context) = self.0.upgrade() {
-            map_context.lock().reset();
-        }
-    }
-}
-
-impl RangeMappingKind {
-    fn mode(&self) -> MapMode {
-        match self {
-            RangeMappingKind::Immutable => MapMode::Read,
-            RangeMappingKind::Mutable => MapMode::Write,
+            map_context.reset();
         }
     }
 }
@@ -893,14 +844,23 @@ impl MapContext {
     ///
     /// [`mapped_at_creation`]: BufferDescriptor::mapped_at_creation
     pub(crate) fn new(
+        buffer_size: BufferAddress,
         mapped: Option<MappingInfo>,
         device_buffers: &Arc<Mutex<HashSet<WeakMapContext>>>,
-    ) -> Arc<Mutex<Self>> {
-        let result = Arc::new(Mutex::new(Self {
-            mapped,
-            sub_ranges: Vec::new(),
+    ) -> Arc<Self> {
+        let state = match mapped {
+            Some(mapping) => BufferMapStateValidator::new_mapped(
+                buffer_size,
+                mapping.range,
+                BufferMapAccess::from(mapping.kind),
+                BufferMapLimits::default(),
+            ),
+            None => BufferMapStateValidator::new(buffer_size),
+        };
+        let result = Arc::new(Self {
+            state,
             device_buffers: Arc::clone(device_buffers),
-        }));
+        });
         device_buffers
             .lock()
             .insert(WeakMapContext(Arc::downgrade(&result)));
@@ -908,78 +868,12 @@ impl MapContext {
     }
 
     /// Record that the buffer is no longer mapped.
-    fn reset(&mut self) {
-        self.mapped = None;
-
+    fn reset(&self) {
         assert!(
-            self.sub_ranges.is_empty(),
+            self.state.view_count() == 0,
             "You cannot unmap a buffer that still has accessible mapped views"
         );
-    }
-
-    /// Record that the `size` bytes of the buffer at `offset` are now viewed.
-    ///
-    /// # Errors
-    ///
-    /// This returns an error if the given range is invalid.
-    fn validate_and_add(&mut self, new_sub: Subrange) -> Result<(), MapRangeError> {
-        let Some(mapped) = self.mapped.as_ref() else {
-            return Err(MapRangeError(
-                "tried to call get_mapped_range(_mut) on an unmapped buffer".into(),
-            ));
-        };
-        if mapped.kind != new_sub.kind.mode() {
-            return Err(MapRangeError(alloc::format!(
-                "tried to call get_mapped_range(_mut) on a buffer that was mapped for {:?}, \
-                 but the requested range is for {:?}",
-                mapped.kind,
-                new_sub.kind.mode()
-            )));
-        }
-        if !range_contains(&mapped.range, &new_sub.index) {
-            return Err(MapRangeError(alloc::format!(
-                "tried to call get_mapped_range(_mut) on a range that is not entirely mapped. \
-                 Attempted to get range {}, but the mapped range is {}..{}",
-                new_sub,
-                mapped.range.start,
-                mapped.range.end
-            )));
-        }
-        // This check is essential for avoiding undefined behavior: it is the
-        // only thing that ensures that `&mut` references to the buffer's
-        // contents don't alias anything else.
-        for sub in self.sub_ranges.iter() {
-            if range_overlaps(&sub.index, &new_sub.index)
-                && !sub.kind.allowed_concurrently_with(new_sub.kind)
-            {
-                return Err(MapRangeError(alloc::format!(
-                    "tried to call get_mapped_range(_mut) on a range that has already \
-                     been mapped and would break Rust memory aliasing rules. Attempted \
-                     to get range {}, and the conflicting range is {}",
-                    new_sub,
-                    sub
-                )));
-            }
-        }
-        self.sub_ranges.push(new_sub);
-        Ok(())
-    }
-
-    /// Record that the `size` bytes of the buffer at `offset` are no longer viewed.
-    ///
-    /// # Panics
-    ///
-    /// This panics if the given range does not exactly match one previously
-    /// passed to [`MapContext::validate_and_add`].
-    pub(crate) fn remove(&mut self, offset: BufferAddress, size: BufferAddress) {
-        let end = offset + size;
-
-        let index = self
-            .sub_ranges
-            .iter()
-            .position(|r| r.index == (offset..end))
-            .expect("unable to remove range from map context");
-        self.sub_ranges.swap_remove(index);
+        self.state.release_mapping();
     }
 }
 
@@ -1052,10 +946,9 @@ pub struct BufferView {
     // we need to drop BufferMappedRange before Buffer,
     // so that the buffer is not unmapped while the view is still alive
     inner: dispatch::DispatchBufferMappedRange,
-    // `buffer, offset, size` are similar to `BufferSlice`, except that they own the buffer.
+    // The owned buffer keeps the mapping context alive; the token releases the view record.
     buffer: Buffer,
-    offset: BufferAddress,
-    size: BufferAddress,
+    map_view: BufferMapViewToken,
 }
 
 /// A write-only view of a mapped buffer's bytes.
@@ -1083,10 +976,10 @@ pub struct BufferViewMut {
     // we need to drop BufferMappedRange before Buffer,
     // so that the buffer is not unmapped while the view is still alive
     inner: dispatch::DispatchBufferMappedRange,
-    // `buffer, offset, size` are similar to `BufferSlice`, except that they own the buffer.
+    // `size` is used by `BufferViewMut::len`; the token releases the view record.
     buffer: Buffer,
-    offset: BufferAddress,
     size: BufferAddress,
+    map_view: BufferMapViewToken,
 }
 
 // `BufferView` simply dereferences. `BufferViewMut` cannot, because mapped memory may be
@@ -1113,19 +1006,13 @@ impl AsRef<[u8]> for BufferView {
 
 impl Drop for BufferView {
     fn drop(&mut self) {
-        self.buffer
-            .map_context
-            .lock()
-            .remove(self.offset, self.size);
+        self.buffer.map_context.state.release_view(self.map_view);
     }
 }
 
 impl Drop for BufferViewMut {
     fn drop(&mut self) {
-        self.buffer
-            .map_context
-            .lock()
-            .remove(self.offset, self.size);
+        self.buffer.map_context.state.release_view(self.map_view);
     }
 }
 
@@ -1217,7 +1104,7 @@ pub(crate) fn range_to_offset_size<S: RangeBounds<BufferAddress>>(
 
 #[cfg(test)]
 mod tests {
-    use super::{check_buffer_bounds, range_overlaps, range_to_offset_size};
+    use super::{check_buffer_bounds, range_to_offset_size};
 
     #[test]
     fn range_to_offset_size_works() {
@@ -1253,21 +1140,5 @@ mod tests {
     #[should_panic]
     fn check_buffer_bounds_panics_for_end_wraparound() {
         check_buffer_bounds(u64::MAX, 1, u64::MAX);
-    }
-
-    #[test]
-    fn range_overlapping() {
-        // First range to the left
-        assert_eq!(range_overlaps(&(0..1), &(1..3)), false);
-        // First range overlaps left edge
-        assert_eq!(range_overlaps(&(0..2), &(1..3)), true);
-        // First range completely inside second
-        assert_eq!(range_overlaps(&(1..2), &(0..3)), true);
-        // First range completely surrounds second
-        assert_eq!(range_overlaps(&(0..3), &(1..2)), true);
-        // First range overlaps right edge
-        assert_eq!(range_overlaps(&(1..3), &(0..2)), true);
-        // First range entirely to the right
-        assert_eq!(range_overlaps(&(2..3), &(0..2)), false);
     }
 }
