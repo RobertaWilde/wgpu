@@ -103,7 +103,9 @@ impl Surface<'_> {
     /// Initializes [`Surface`] for presentation.
     ///
     /// If the surface is already configured, this will wait for the GPU to come idle
-    /// before recreating the swapchain to prevent race conditions.
+    /// before transitioning the swapchain to the new configuration to prevent race
+    /// conditions. If the reconfiguration fails, wgpu attempts to restore the
+    /// previous configuration so the surface keeps presenting.
     ///
     /// # Validation Errors
     /// - Submissions that happen _during_ the configure may cause the

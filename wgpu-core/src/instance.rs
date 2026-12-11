@@ -983,57 +983,68 @@ impl Surface {
             .get_hal_capabilities(&device.adapter)
             .map_err(|_| E::UnsupportedQueueFamily)?;
 
-        let mut hal_view_formats = Vec::new();
-        for format in config.view_formats.iter() {
-            if *format == config.format {
-                continue;
+        // Validates `config` against the surface capabilities and maps it to a
+        // hal configuration. Also used to rebuild the previous configuration
+        // when rolling back a failed reconfigure.
+        let build_hal_config = |
+            config: &wgt::SurfaceConfiguration<Vec<wgt::TextureFormat>>,
+        | -> Result<hal::SurfaceConfiguration, E> {
+            let mut hal_view_formats = Vec::new();
+            for format in config.view_formats.iter() {
+                if *format == config.format {
+                    continue;
+                }
+                if !caps.formats.iter().any(|fc| fc.format == config.format) {
+                    return Err(E::UnsupportedFormat {
+                        requested: config.format,
+                        available: caps.texture_formats().collect(),
+                    });
+                }
+                if config.format.remove_srgb_suffix() != format.remove_srgb_suffix() {
+                    return Err(E::InvalidViewFormat(*format, config.format));
+                }
+                hal_view_formats.push(*format);
             }
-            if !caps.formats.iter().any(|fc| fc.format == config.format) {
-                return Err(E::UnsupportedFormat {
-                    requested: config.format,
-                    available: caps.texture_formats().collect(),
-                });
-            }
-            if config.format.remove_srgb_suffix() != format.remove_srgb_suffix() {
-                return Err(E::InvalidViewFormat(*format, config.format));
-            }
-            hal_view_formats.push(*format);
-        }
 
-        if !hal_view_formats.is_empty() {
-            device.require_downlevel_flags(wgt::DownlevelFlags::SURFACE_VIEW_FORMATS)?;
-        }
+            if !hal_view_formats.is_empty() {
+                device.require_downlevel_flags(wgt::DownlevelFlags::SURFACE_VIEW_FORMATS)?;
+            }
 
-        let maximum_frame_latency = config.desired_maximum_frame_latency.clamp(
-            *caps.maximum_frame_latency.start(),
-            *caps.maximum_frame_latency.end(),
-        );
-        let mut hal_config = hal::SurfaceConfiguration {
-            maximum_frame_latency,
-            present_mode: config.present_mode,
-            composite_alpha_mode: config.alpha_mode,
-            format: config.format,
-            color_space: config.color_space,
-            extent: wgt::Extent3d {
-                width: config.width,
-                height: config.height,
-                depth_or_array_layers: 1,
-            },
-            usage: crate::conv::map_texture_usage(
-                config.usage,
-                hal::FormatAspects::COLOR,
-                wgt::TextureFormatFeatureFlags::STORAGE_READ_ONLY
-                    | wgt::TextureFormatFeatureFlags::STORAGE_WRITE_ONLY
-                    | wgt::TextureFormatFeatureFlags::STORAGE_READ_WRITE,
-            ),
-            view_formats: hal_view_formats,
+            let maximum_frame_latency = config.desired_maximum_frame_latency.clamp(
+                *caps.maximum_frame_latency.start(),
+                *caps.maximum_frame_latency.end(),
+            );
+            let mut hal_config = hal::SurfaceConfiguration {
+                maximum_frame_latency,
+                present_mode: config.present_mode,
+                composite_alpha_mode: config.alpha_mode,
+                format: config.format,
+                color_space: config.color_space,
+                extent: wgt::Extent3d {
+                    width: config.width,
+                    height: config.height,
+                    depth_or_array_layers: 1,
+                },
+                usage: crate::conv::map_texture_usage(
+                    config.usage,
+                    hal::FormatAspects::COLOR,
+                    wgt::TextureFormatFeatureFlags::STORAGE_READ_ONLY
+                        | wgt::TextureFormatFeatureFlags::STORAGE_WRITE_ONLY
+                        | wgt::TextureFormatFeatureFlags::STORAGE_READ_WRITE,
+                ),
+                view_formats: hal_view_formats,
+            };
+
+            crate::device::surface_config::validate_surface_configuration(
+                &mut hal_config,
+                &caps,
+                device.limits.max_texture_dimension_2d,
+            )?;
+
+            Ok(hal_config)
         };
 
-        crate::device::surface_config::validate_surface_configuration(
-            &mut hal_config,
-            &caps,
-            device.limits.max_texture_dimension_2d,
-        )?;
+        let hal_config = build_hal_config(config)?;
 
         device.check_is_valid()?;
 
@@ -1043,25 +1054,31 @@ impl Surface {
             // so that no change can happen in the middle of it.
             let mut presentation = self.presentation.lock();
 
+            // Remember the previous configuration so that a failed reconfigure
+            // on the same device can roll back to it.
+            let previous_config = presentation.as_ref().map(|present| present.config.clone());
+
             let previous_device;
             (previous_device, user_callbacks) = self.take_presentation(&mut presentation);
 
             let surface_raw = self.raw(device.backend()).unwrap();
-            // `command_indices` serializes these calls with other queue
-            // operations. For the same device, hold it across both calls.
-            let result = {
-                let same_device = match previous_device {
-                    Some(previous_device) if Arc::ptr_eq(&previous_device, device) => true,
-                    Some(previous_device) => {
-                        unsafe { self.unconfigure_raw(&previous_device) };
-                        false
-                    }
-                    None => false,
-                };
-                let _command_indices = device.command_indices.write();
-                if same_device {
-                    unsafe { surface_raw.unconfigure(device.raw()) };
+            let same_device = match previous_device {
+                Some(previous_device) if Arc::ptr_eq(&previous_device, device) => true,
+                Some(previous_device) => {
+                    unsafe { self.unconfigure_raw(&previous_device) };
+                    false
                 }
+                None => false,
+            };
+            // `command_indices` serializes this call with other queue operations.
+            //
+            // When the surface is already configured for this device, configure
+            // it directly without unconfiguring first: the backends then
+            // transition the existing swapchain in place (oldSwapchain on
+            // Vulkan, `ResizeBuffers` on D3D12), which avoids the black frames
+            // and the full teardown cost of a destroy-and-recreate cycle.
+            let result = {
+                let _command_indices = device.command_indices.write();
                 unsafe { surface_raw.configure(device.raw(), &hal_config) }
             };
             match result {
@@ -1073,17 +1090,56 @@ impl Surface {
                     });
                     Ok(())
                 }
-                Err(error) => Err(match error {
-                    hal::SurfaceError::Outdated
-                    | hal::SurfaceError::Lost
-                    | hal::SurfaceError::Occluded
-                    | hal::SurfaceError::Timeout => E::InvalidSurface,
-                    hal::SurfaceError::Device(error) => E::Device(device.handle_hal_error(error)),
-                    hal::SurfaceError::Other(message) => {
-                        log::error!("surface configuration failed: {message}");
-                        E::InvalidSurface
+                Err(error) => {
+                    // Roll back to the previous configuration so the surface
+                    // keeps presenting with the old mode instead of being left
+                    // unconfigured. Only attempted when the surface was
+                    // configured for this same device.
+                    let mut rolled_back = false;
+                    if same_device {
+                        if let Some(previous_config) = previous_config {
+                            let rollback = build_hal_config(&previous_config).ok().and_then(
+                                |previous_hal_config| {
+                                    let _command_indices = device.command_indices.write();
+                                    unsafe {
+                                        surface_raw.configure(device.raw(), &previous_hal_config)
+                                    }
+                                    .ok()
+                                },
+                            );
+                            if rollback.is_some() {
+                                log::debug!(
+                                    "surface reconfigure failed, rolled back to the previous configuration"
+                                );
+                                *presentation = Some(Presentation {
+                                    device: Arc::clone(device),
+                                    config: previous_config,
+                                    acquired_texture: None,
+                                });
+                                rolled_back = true;
+                            }
+                        }
                     }
-                }),
+                    if !rolled_back && same_device {
+                        log::warn!(
+                            "surface reconfigure failed and could not be rolled back; \
+                             the surface is now unconfigured"
+                        );
+                    }
+                    Err(match error {
+                        hal::SurfaceError::Outdated
+                        | hal::SurfaceError::Lost
+                        | hal::SurfaceError::Occluded
+                        | hal::SurfaceError::Timeout => E::InvalidSurface,
+                        hal::SurfaceError::Device(error) => {
+                            E::Device(device.handle_hal_error(error))
+                        }
+                        hal::SurfaceError::Other(message) => {
+                            log::error!("surface configuration failed: {message}");
+                            E::InvalidSurface
+                        }
+                    })
+                }
             }
         };
         user_callbacks.fire();

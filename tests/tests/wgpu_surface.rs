@@ -37,6 +37,7 @@ fn main() {
 ))]
 mod native {
     use std::sync::Arc;
+    use std::time::{Duration, Instant};
 
     use winit::{
         application::ApplicationHandler,
@@ -45,8 +46,19 @@ mod native {
         window::{Window, WindowAttributes},
     };
 
+    type TestFn = fn(&Arc<Window>, &OwnedDisplayHandle) -> Result<(), String>;
+
+    const TESTS: &[(&str, TestFn)] = &[
+        ("surface_configure", surface_configure),
+        ("surface_reconfigure_stress", surface_reconfigure_stress),
+        (
+            "surface_failed_reconfigure_keeps_previous",
+            surface_failed_reconfigure_keeps_previous,
+        ),
+    ];
+
     struct Harness {
-        failure: Option<String>,
+        failures: Vec<String>,
     }
 
     impl ApplicationHandler for Harness {
@@ -57,17 +69,24 @@ mod native {
                     .expect("failed to create window"),
             );
             let display_handle = event_loop.owned_display_handle();
-            if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                surface_configure(window, display_handle)
-            })) {
-                let message = if let Some(s) = e.downcast_ref::<&str>() {
-                    (*s).to_owned()
-                } else if let Some(s) = e.downcast_ref::<String>() {
-                    s.clone()
-                } else {
-                    "panic with non-string payload".to_owned()
-                };
-                self.failure = Some(message);
+            for (name, test) in TESTS {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    test(&window, &display_handle)
+                }));
+                match result {
+                    Ok(Ok(())) => {}
+                    Ok(Err(message)) => self.failures.push(format!("{name}: {message}")),
+                    Err(payload) => {
+                        let message = if let Some(s) = payload.downcast_ref::<&str>() {
+                            (*s).to_owned()
+                        } else if let Some(s) = payload.downcast_ref::<String>() {
+                            s.clone()
+                        } else {
+                            "panic with non-string payload".to_owned()
+                        };
+                        self.failures.push(format!("{name}: panicked: {message}"));
+                    }
+                }
             }
             event_loop.exit();
         }
@@ -81,12 +100,21 @@ mod native {
         }
     }
 
-    fn surface_configure(window: Arc<Window>, display_handle: OwnedDisplayHandle) {
-        let instance = wgpu::Instance::new(
-            wgpu::InstanceDescriptor::new_with_display_handle_from_env(Box::new(display_handle)),
-        );
+    fn create_device(
+        window: &Arc<Window>,
+        display_handle: &OwnedDisplayHandle,
+    ) -> (
+        wgpu::Surface<'static>,
+        wgpu::Adapter,
+        wgpu::Device,
+        wgpu::Queue,
+    ) {
+        let instance =
+            wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle_from_env(
+                Box::new(display_handle.clone()),
+            ));
 
-        let surface = instance.create_surface(window).unwrap();
+        let surface = instance.create_surface(Arc::clone(window)).unwrap();
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             compatible_surface: Some(&surface),
             ..Default::default()
@@ -105,20 +133,24 @@ mod native {
         }))
         .unwrap();
 
-        let mut config = surface.get_default_config(&adapter, 256, 256).unwrap();
-        surface.configure(&device, &config);
+        (surface, adapter, device, queue)
+    }
 
-        // Reconfigure the surface (regression test for https://github.com/gfx-rs/wgpu/issues/10410).
-        config.width = 512;
-        config.height = 512;
-        surface.configure(&device, &config);
-
+    /// Renders one frame of `color` onto the surface and presents it.
+    fn render_and_present(
+        surface: &wgpu::Surface,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        color: wgpu::Color,
+    ) -> Result<(), String> {
         let current = surface.get_current_texture();
-        // Suboptimal frames remain usable for this reconfiguration regression.
+        // Suboptimal frames remain usable.
         let (wgpu::CurrentSurfaceTexture::Success(frame)
         | wgpu::CurrentSurfaceTexture::Suboptimal(frame)) = current
         else {
-            panic!("Unexpected get_current_texture result: {:?}", current);
+            return Err(format!(
+                "Unexpected get_current_texture result: {current:?}"
+            ));
         };
 
         let view = frame
@@ -132,7 +164,7 @@ mod native {
                 depth_slice: None,
                 resolve_target: None,
                 ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(wgpu::Color::GREEN),
+                    load: wgpu::LoadOp::Clear(color),
                     store: wgpu::StoreOp::Store,
                 },
             })],
@@ -143,6 +175,147 @@ mod native {
         });
         queue.submit(Some(enc.finish()));
         queue.present(frame);
+        Ok(())
+    }
+
+    fn surface_configure(
+        window: &Arc<Window>,
+        display_handle: &OwnedDisplayHandle,
+    ) -> Result<(), String> {
+        let (surface, adapter, device, queue) = create_device(window, display_handle);
+
+        let mut config = surface.get_default_config(&adapter, 256, 256).unwrap();
+        surface.configure(&device, &config);
+
+        // Reconfigure the surface (regression test for https://github.com/gfx-rs/wgpu/issues/10410).
+        config.width = 512;
+        config.height = 512;
+        surface.configure(&device, &config);
+
+        render_and_present(&surface, &device, &queue, wgpu::Color::GREEN)
+    }
+
+    /// Reconfigures the surface 100 times, alternating sizes and present modes,
+    /// rendering and presenting a frame after every switch.
+    ///
+    /// Exercises the runtime resolution/refresh-rate switching path: every
+    /// switch must keep producing frames, must not take pathologically longer
+    /// than the steady-state baseline, and 100 consecutive switches must not
+    /// crash or lose the surface.
+    fn surface_reconfigure_stress(
+        window: &Arc<Window>,
+        display_handle: &OwnedDisplayHandle,
+    ) -> Result<(), String> {
+        const SWITCHES: usize = 100;
+        const WARMUP: usize = 10;
+
+        let (surface, adapter, device, queue) = create_device(window, display_handle);
+
+        let caps = surface.get_capabilities(&adapter);
+        // Alternate between up to two present modes to model refresh-rate switches.
+        let present_modes: Vec<wgpu::PresentMode> = [
+            wgpu::PresentMode::Fifo,
+            wgpu::PresentMode::Mailbox,
+            wgpu::PresentMode::Immediate,
+        ]
+        .into_iter()
+        .filter(|mode| caps.present_modes.contains(mode))
+        .collect();
+        assert!(!present_modes.is_empty());
+        let sizes = [(256, 256), (320, 240), (192, 144)];
+
+        let mut config = surface.get_default_config(&adapter, 256, 256).unwrap();
+        surface.configure(&device, &config);
+
+        let mut configure_times = Vec::with_capacity(SWITCHES);
+        for i in 0..SWITCHES {
+            let (width, height) = sizes[i % sizes.len()];
+            config.width = width;
+            config.height = height;
+            config.present_mode = present_modes[i % present_modes.len()];
+
+            let start = Instant::now();
+            surface.configure(&device, &config);
+            configure_times.push(start.elapsed());
+
+            // The first frame after a switch must be acquirable and presentable.
+            render_and_present(&surface, &device, &queue, wgpu::Color::BLUE)?;
+        }
+
+        let mut sorted = configure_times[WARMUP..].to_vec();
+        sorted.sort();
+        let median = sorted[sorted.len() / 2];
+        let p95 = sorted[sorted.len() * 95 / 100];
+        let max = *sorted.last().unwrap();
+        println!(
+            "reconfigure stress: {SWITCHES} switches, steady-state median {median:?}, \
+             p95 {p95:?}, max {max:?}"
+        );
+
+        // Loose, CI-safe bounds on switch cost: the target is 1.5x the baseline
+        // on real hardware, but software rasterizers and shared CI machines are
+        // noisy, so only fail on clearly pathological switches or hangs.
+        let budget = (3 * median).max(median + Duration::from_millis(100));
+        if p95 > budget {
+            return Err(format!(
+                "reconfigure p95 {p95:?} exceeds budget {budget:?} (median {median:?})"
+            ));
+        }
+        if max > Duration::from_secs(2) {
+            return Err(format!("reconfigure max {max:?} exceeds 2s"));
+        }
+
+        Ok(())
+    }
+
+    /// A failed reconfigure must not clobber the working configuration: the
+    /// surface keeps presenting with the previous mode afterwards.
+    fn surface_failed_reconfigure_keeps_previous(
+        window: &Arc<Window>,
+        display_handle: &OwnedDisplayHandle,
+    ) -> Result<(), String> {
+        let (surface, adapter, device, queue) = create_device(window, display_handle);
+
+        let caps = surface.get_capabilities(&adapter);
+        let mut config = surface.get_default_config(&adapter, 256, 256).unwrap();
+        surface.configure(&device, &config);
+        render_and_present(&surface, &device, &queue, wgpu::Color::GREEN)?;
+
+        // Find a format the surface does not support, so that validation
+        // rejects the reconfigure.
+        let unsupported_format = [
+            wgpu::TextureFormat::Rgba32Float,
+            wgpu::TextureFormat::Rgba16Float,
+            wgpu::TextureFormat::R8Unorm,
+            wgpu::TextureFormat::Bgra8Unorm,
+            wgpu::TextureFormat::Rgba8Unorm,
+        ]
+        .into_iter()
+        .find(|format| !caps.formats.contains(format));
+        if let Some(format) = unsupported_format {
+            let mut bad_config = config.clone();
+            bad_config.format = format;
+            let rejected = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                surface.configure(&device, &bad_config)
+            }))
+            .is_err();
+            if !rejected {
+                return Err(format!(
+                    "configure with unsupported format {format:?} unexpectedly succeeded"
+                ));
+            }
+        }
+
+        // The previous configuration must still present frames.
+        render_and_present(&surface, &device, &queue, wgpu::Color::RED)?;
+
+        // And a valid reconfigure still works afterwards.
+        config.width = 320;
+        config.height = 200;
+        surface.configure(&device, &config);
+        render_and_present(&surface, &device, &queue, wgpu::Color::GREEN)?;
+
+        Ok(())
     }
 
     pub fn main() {
@@ -150,7 +323,7 @@ mod native {
         // `winit` requires the main thread; this makes libtest-mimic run inline.
         args.test_threads = Some(1);
 
-        let trial = libtest_mimic::Trial::test("surface_configure", || {
+        let trial = libtest_mimic::Trial::test("wgpu_surface", || {
             let mut builder = EventLoop::builder();
             #[cfg(target_os = "macos")]
             {
@@ -164,11 +337,14 @@ mod native {
                 Err(e) => panic!("could not create event loop (no display?): {e}"),
             };
 
-            let mut harness = Harness { failure: None };
+            let mut harness = Harness {
+                failures: Vec::new(),
+            };
             event_loop.run_app_on_demand(&mut harness).unwrap();
-            match harness.failure {
-                Some(failure) => Err(libtest_mimic::Failed::from(failure)),
-                None => Ok(()),
+            if harness.failures.is_empty() {
+                Ok(())
+            } else {
+                Err(libtest_mimic::Failed::from(harness.failures.join("\n")))
             }
         });
         // Similar to logic in [`winit::event_loop::EventLoop::new`][winit], but we do it
